@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星座人格画像生成器</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'M PLUS Rounded 1c', 'PingFang SC', 'Microsoft YaHei', sans-serif; 
+            min-height: 100vh; 
+            background: linear-gradient(180deg, #fff5f8 0%, #ffe4ec 50%, #ffd4e0 100%);
+            background-attachment: fixed;
+            color: #5a4a4a;
+            overflow-x: hidden;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                radial-gradient(circle at 20% 30%, rgba(255,182,193,0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(255,192,203,0.3) 0%, transparent 40%),
+                radial-gradient(circle at 40% 80%, rgba(255,20,147,0.1) 0%, transparent 40%),
+                radial-gradient(circle at 60% 60%, rgba(255,105,180,0.15) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: -1;
+        }
+        .container { max-width: 720px; margin: 0 auto; padding: 40px 20px; }
+        .header { text-align: center; margin-bottom: 40px; }
+        .header h1 { 
+            font-size: 2.8rem; 
+            background: linear-gradient(135deg, #ff69b4, #ff1493, #ff85c2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(255,105,180,0.2);
+        }
+        .header p { color: #999; font-size: 1.1rem; }
+        .decorations { position: fixed; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+        .deco { position: absolute; font-size: 2rem; opacity: 0.6; animation: float 3s ease-in-out infinite; }
+        .deco:nth-child(1) { top: 10%; left: 5%; animation-delay: 0s; }
+        .deco:nth-child(2) { top: 20%; right: 8%; animation-delay: 0.5s; }
+        .deco:nth-child(3) { top: 50%; left: 3%; animation-delay: 1s; }
+        .deco:nth-child(4) { top: 70%; right: 5%; animation-delay: 1.5s; }
+        .deco:nth-child(5) { top: 85%; left: 10%; animation-delay: 2s; }
+        @keyframes float { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-10px) rotate(5deg); } }
+        .step { display: none; animation: fadeIn 0.5s ease; }
+        .step.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .card { 
+            background: rgba(255,255,255,0.95); 
+            border-radius: 30px; 
+            padding: 40px; 
+            backdrop-filter: blur(10px); 
+            border: 3px solid rgba(255,182,193,0.5);
+            box-shadow: 0 10px 40px rgba(255,105,180,0.15), 0 0 0 1px rgba(255,255,255,0.8) inset;
+        }
+        .input-group { margin-bottom: 30px; }
+        .input-group label { display: block; margin-bottom: 10px; font-size: 1.1rem; color: #888; font-weight: 500; }
+        .input-group input { 
+            width: 100%; 
+            padding: 18px 24px; 
+            font-size: 1.2rem; 
+            border: 3px solid rgba(255,182,193,0.4); 
+            border-radius: 20px; 
+            background: #fff9fb; 
+            color: #5a4a4a; 
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+        .input-group input:focus { 
+            outline: none; 
+            border-color: #ff69b4; 
+            box-shadow: 0 0 25px rgba(255,105,180,0.25);
+        }
+        .btn { 
+            padding: 16px 48px; 
+            font-size: 1.15rem; 
+            border: none; 
+            border-radius: 50px; 
+            cursor: pointer; 
+            transition: all 0.3s ease; 
+            font-weight: 600;
+            font-family: inherit;
+        }
+        .btn-primary { 
+            background: linear-gradient(135deg, #ff69b4, #ff1493); 
+            color: #fff;
+            box-shadow: 0 8px 25px rgba(255,105,180,0.4);
+        }
+        .btn-primary:hover { 
+            transform: translateY(-3px); 
+            box-shadow: 0 12px 35px rgba(255,105,180,0.5);
+        }
+        .btn-secondary { 
+            background: #fff9fb; 
+            color: #ff69b4; 
+            border: 3px solid rgba(255,105,180,0.3);
+        }
+        .btn-secondary:hover { 
+            background: rgba(255,105,180,0.1);
+            border-color: #ff69b4;
+        }
+        .progress-bar { 
+            width: 100%; 
+            height: 12px; 
+            background: #fce4ec; 
+            border-radius: 6px; 
+            margin-bottom: 30px; 
+            overflow: hidden;
+            border: 2px solid rgba(255,182,193,0.3);
+        }
+        .progress-fill { 
+            height: 100%; 
+            background: linear-gradient(90deg, #ff69b4, #ff85c2, #ff1493); 
+            border-radius: 6px; 
+            transition: width 0.5s ease;
+        }
+        .question { margin-bottom: 30px; }
+        .question-text { 
+            font-size: 1.25rem; 
+            margin-bottom: 24px; 
+            color: #5a4a4a;
+            line-height: 1.6;
+            font-weight: 500;
+        }
+        .options { display: grid; gap: 14px; }
+        .option { 
+            padding: 18px 22px; 
+            background: #fff9fb; 
+            border: 3px solid rgba(255,182,193,0.3); 
+            border-radius: 18px; 
+            cursor: pointer; 
+            transition: all 0.3s ease; 
+            color: #666;
+            font-size: 1.05rem;
+            line-height: 1.5;
+        }
+        .option:hover { 
+            background: rgba(255,105,180,0.08); 
+            border-color: rgba(255,105,180,0.5);
+            transform: translateX(5px);
+        }
+        .option.selected { 
+            background: linear-gradient(135deg, rgba(255,105,180,0.15), rgba(255,20,147,0.1)); 
+            border-color: #ff69b4; 
+            color: #d63384;
+            font-weight: 500;
+        }
+        .result-card { text-align: center; }
+        .constellation-symbol { 
+            font-size: 7rem; 
+            margin-bottom: 15px; 
+            animation: pulse 2s infinite;
+            filter: drop-shadow(0 5px 15px rgba(255,105,180,0.3));
+        }
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+        .result-title { 
+            font-size: 2.2rem; 
+            margin-bottom: 8px; 
+            background: linear-gradient(135deg, #ff69b4, #ff1493);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .result-subtitle { font-size: 1.1rem; color: #999; margin-bottom: 25px; }
+        .radar-container { width: 100%; max-width: 380px; margin: 0 auto 30px; }
+        .traits-section { text-align: left; margin-bottom: 25px; }
+        .section-title { 
+            font-size: 1.3rem; 
+            color: #ff69b4; 
+            margin-bottom: 15px; 
+            padding-bottom: 10px;
+            border-bottom: 2px solid rgba(255,105,180,0.2);
+            font-weight: 600;
+        }
+        .traits-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 25px; }
+        .trait-item { 
+            padding: 18px; 
+            background: linear-gradient(135deg, #fff9fb, #fff0f5); 
+            border-radius: 16px;
+            border: 2px solid rgba(255,182,193,0.3);
+        }
+        .trait-title { 
+            font-size: 1rem; 
+            color: #d63384; 
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        .trait-content { font-size: 0.95rem; color: #666; line-height: 1.6; }
+        .detailed-analysis { 
+            background: linear-gradient(135deg, #fff9fb, #fff0f5); 
+            padding: 25px; 
+            border-radius: 20px; 
+            margin-bottom: 20px;
+            text-align: left;
+            border: 2px solid rgba(255,182,193,0.3);
+        }
+        .detailed-analysis h3 { 
+            color: #d63384; 
+            margin-bottom: 15px; 
+            font-size: 1.2rem;
+        }
+        .detailed-analysis p { 
+            color: #666; 
+            line-height: 1.9; 
+            font-size: 1rem;
+            text-align: justify;
+        }
+        .style-selector { display: flex; justify-content: center; gap: 12px; margin-bottom: 25px; flex-wrap: wrap; }
+        .style-btn { 
+            padding: 12px 24px; 
+            border: 3px solid rgba(255,105,180,0.25); 
+            border-radius: 25px; 
+            background: #fff9fb; 
+            color: #888; 
+            cursor: pointer; 
+            transition: all 0.3s ease;
+            font-weight: 500;
+            font-family: inherit;
+        }
+        .style-btn.active { 
+            border-color: #ff69b4; 
+            color: #d63384;
+            background: linear-gradient(135deg, rgba(255,105,180,0.15), rgba(255,20,147,0.1));
+        }
+        .download-btn { display: inline-flex; align-items: center; gap: 10px; }
+        .card-preview { 
+            padding: 30px; 
+            border-radius: 25px; 
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .card-preview.retro { 
+            background: linear-gradient(135deg, #f8e4d8, #e8c4b8); 
+            color: #5a4035;
+            border: 4px solid #d4a574;
+        }
+        .card-preview.cyberpunk { 
+            background: linear-gradient(135deg, #0ff0fc, #fc00ff); 
+            color: #fff;
+            border: 4px solid #00ffff;
+        }
+        .card-preview.modern { 
+            background: linear-gradient(135deg, #ffffff, #ffe4ec); 
+            color: #5a4a4a;
+            border: 4px solid #ffb6c1;
+        }
+        .loading { text-align: center; padding: 60px; }
+        .loading-spinner { 
+            width: 70px; 
+            height: 70px; 
+            border: 5px solid rgba(255,105,180,0.2); 
+            border-top-color: #ff69b4; 
+            border-radius: 50%; 
+            animation: spin 1s linear infinite; 
+            margin: 0 auto 20px; 
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .nav-buttons { display: flex; justify-content: space-between; margin-top: 30px; }
+        .question-counter { 
+            text-align: center; 
+            color: #999; 
+            margin-bottom: 20px; 
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="decorations">
+        <span class="deco">🎀</span>
+        <span class="deco">🌸</span>
+        <span class="deco">💖</span>
+        <span class="deco">🦄</span>
+        <span class="deco">✨</span>
+    </div>
+    <div class="container">
+        <div class="header">
+            <h1>✧ 星座人格画像 ✧</h1>
+            <p>探索你的专属星座人格密码</p>
+        </div>
+        <div class="card">
+            <div class="step active" id="step1">
+                <h2 style="margin-bottom:30px;text-align:center;color:#d63384;font-size:1.8rem">请输入你的昵称</h2>
+                <div class="input-group">
+                    <label for="nickname">✨ 昵称</label>
+                    <input type="text" id="nickname" placeholder="输入你的昵称~" maxlength="20">
+                </div>
+                <div style="text-align:center">
+                    <button class="btn btn-primary" onclick="goToStep2()">开始探索 ✨</button>
+                </div>
+            </div>
+            <div class="step" id="step2">
+                <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+                <div class="question-counter">第 <span id="questionNum" style="color:#ff69b4;font-weight:600">1</span> 题，共 48 题</div>
+                <div id="questionContainer"></div>
+                <div class="nav-buttons">
+                    <button class="btn btn-secondary" id="prevBtn" onclick="prevQuestion()" style="visibility:hidden">← 上一题</button>
+                    <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">下一题 →</button>
+                </div>
+            </div>
+            <div class="step" id="step3">
+                <div class="loading">
+                    <div class="loading-spinner"></div>
+                    <p style="color:#d63384;font-size:1.2rem">正在解读你的星座人格...</p>
+                </div>
+            </div>
+            <div class="step" id="step4">
+                <div class="result-card">
+                    <div class="constellation-symbol" id="constellationSymbol">&#9800;</div>
+                    <h2 class="result-title" id="resultTitle">白羊座</h2>
+                    <p class="result-subtitle" id="resultSubtitle">你的性格与白羊座最为相似</p>
+                    <div class="radar-container"><canvas id="radarChart"></canvas></div>
+                    
+                    <div class="traits-section">
+                        <h3 class="section-title">💫 性格特征</h3>
+                        <div class="traits-grid" id="traitsGrid"></div>
+                    </div>
+                    
+                    <div class="detailed-analysis" id="constellationAnalysis">
+                        <h3>🔮 星座深度解析</h3>
+                        <p id="constellationText"></p>
+                    </div>
+                    
+                    <div class="detailed-analysis" id="personalAnalysis">
+                        <h3>💖 你的专属人格分析</h3>
+                        <p id="personalText"></p>
+                    </div>
+                    
+                    <div style="margin-bottom:20px">
+                        <p style="color:#999;margin-bottom:15px">选择卡片风格：</p>
+                        <div class="style-selector">
+                            <button class="style-btn active" onclick="selectStyle('retro')">📜 复古羊皮纸</button>
+                            <button class="style-btn" onclick="selectStyle('cyberpunk')">🌃 赛博朋克</button>
+                            <button class="style-btn" onclick="selectStyle('modern')">🌸 简约现代</button>
+                        </div>
+                    </div>
+                    
+                    <div id="cardPreview" class="card-preview retro" style="text-align:left">
+                        <div style="text-align:center">
+                            <div class="constellation-symbol" id="previewSymbol" style="font-size:4rem">&#9800;</div>
+                            <h2 id="previewTitle" style="margin-bottom:8px;color:inherit">白羊座</h2>
+                            <p id="previewNickname" style="margin-bottom:15px;opacity:0.8">- 昵称 -</p>
+                        </div>
+                        <div class="traits-grid" id="previewTraits" style="font-size:0.85rem"></div>
+                    </div>
+                    
+                    <button class="btn btn-primary download-btn" onclick="downloadCard()">
+                        <span>💝 下载人格画像</span>
+                    </button>
+                    <div style="margin-top:15px"><button class="btn btn-secondary" onclick="restart()">🔄 重新测试</button></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        const constellationData = {
+            aries: { 
+                name: '白羊座', symbol: '&#9800;', dates: '3月21日-4月19日', 
+                traits: { strengths: ['充满活力','勇于冒险','领导力强','行动力强'], weaknesses: ['急躁易怒','缺乏耐心','有时自私','固执己见'], luckyElements: ['红色','钻石','木星'], careers: ['企业家','运动员','创业者','销售员'] },
+                radar: [95,70,90,85,60],
+                analysis: '白羊座的你就像一轮初升的朝阳，充满着无限的活力与热情。你拥有天生的领导才能，总是勇于第一个站出来面对挑战。你的行动力惊人，一旦决定做某件事，就会立即付诸行动，绝不拖泥带水。然而，你的急躁性格有时会让你在处理人际关系时显得不够圆滑。学会放慢脚步倾听他人的想法，会让你的人生之路走得更顺畅。'
+            },
+            taurus: { 
+                name: '金牛座', symbol: '&#9801;', dates: '4月20日-5月20日', 
+                traits: { strengths: ['稳重可靠','忠诚友善','审美能力强','理财有道'], weaknesses: ['固执己见','占有欲强','容易满足现状','行动较慢'], luckyElements: ['绿色','钻石','金星'], careers: ['设计师','会计师','厨师','金融分析师'] },
+                radar: [50,80,65,70,90],
+                analysis: '金牛座的你拥有着坚如磐石的稳定性和可靠性。你对美的事物有着独特的鉴赏力，生活中追求品质与格调。你对朋友和家人极其忠诚，一旦建立起信任关系，就会持续维护这份情谊。然而，你的固执有时会让自己陷入思维定式。学会接受变化，适度调整自己的步伐，会让你的生活更加丰富多彩。'
+            },
+            gemini: { 
+                name: '双子座', symbol: '&#9802;', dates: '5月21日-6月21日', 
+                traits: { strengths: ['聪明伶俐','善于沟通','多才多艺','适应力强'], weaknesses: ['善变不定','缺乏耐心','有时肤浅','容易紧张'], luckyElements: ['黄色','珍珠','水星'], careers: ['记者','主持人','作家','教师'] },
+                radar: [75,95,55,60,70],
+                analysis: '双子座的你拥有着敏捷的思维和出色的表达能力。你善于与不同类型的人交流，总能准确把握对话的节奏。你的好奇心旺盛，对新事物充满兴趣，这让你成为朋友眼中的"百事通"。然而，你的善变性格有时会让身边的人感到困惑。学会在关键时刻保持专注，会让你的人际关系更加稳固。'
+            },
+            cancer: { 
+                name: '巨蟹座', symbol: '&#9803;', dates: '6月22日-7月22日', 
+                traits: { strengths: ['温柔细腻','重情重义','直感敏锐','善于照顾人'], weaknesses: ['敏感脆弱','情绪化','依赖性强','爱挑剔'], luckyElements: ['白色','银白色','月亮'], careers: ['护士','社工','厨师','艺术家'] },
+                radar: [60,75,50,55,85],
+                analysis: '巨蟹座的你拥有着一颗温柔细腻的心，对家人和朋友有着深厚的情感。你善于察觉他人的情绪变化，总能在朋友需要时提供温暖的支持。你的直感敏锐，往往能够凭直觉做出正确的判断。然而，你的敏感性格有时会让你过度在意他人的看法。学会建立健康的心理边界，会让你的情感更加成熟。'
+            },
+            leo: { 
+                name: '狮子座', symbol: '&#9804;', dates: '7月23日-8月22日', 
+                traits: { strengths: ['自信大方','领导力强','慷慨热情','创造力强'], weaknesses: ['骄傲自大','爱面子','独断专行','喜欢炫耀'], luckyElements: ['金色','橙色','太阳'], careers: ['演员','管理者','政治家','导演'] },
+                radar: [85,80,95,90,55],
+                analysis: '狮子座的你天生具有王者气质，自信大方，光彩照人。你喜欢成为焦点，享受被关注的感觉。你的领导能力强，总能在团队中发挥核心作用。然而，你的骄傲有时会让人感到压力。学会欣赏他人的闪光点，会让你的人格魅力更加完善。'
+            },
+            virgo: { 
+                name: '处女座', symbol: '&#9805;', dates: '8月23日-9月22日', 
+                traits: { strengths: ['追求完美','细心谨慎','勤劳踏实','分析力强'], weaknesses: ['挑剔苛刻','过度担忧','要求过高','爱批评'], luckyElements: ['灰色','米色','水星'], careers: ['编辑','医生','会计','质量检测员'] },
+                radar: [55,70,60,65,95],
+                analysis: '处女座的你对细节有着近乎苛刻的追求，做事严谨细致是你的标志。你善于分析问题，总能发现他人容易忽视的细微之处。你的勤劳踏实让你在工作中表现出色。然而，过度的完美主义有时会给自己和他人带来压力。学会接受"足够好"，会让你的生活更加轻松愉快。'
+            },
+            libra: { 
+                name: '天秤座', symbol: '&#9806;', dates: '9月23日-10月23日', 
+                traits: { strengths: ['优雅得体','善于协调','社交能力强','追求平衡'], weaknesses: ['犹豫不决','爱逃避','过于迁就','表面主义'], luckyElements: ['粉色','浅蓝色','金星'], careers: ['外交官','设计师','律师','公关'] },
+                radar: [70,95,60,75,70],
+                analysis: '天秤座的你追求和谐与美感，在社交场合中总是落落大方。你善于协调各方关系，能够在矛盾中找到平衡点。你的审美能力出众，对美有着独特的理解。然而，你在做决定时有时会犹豫不决。学会倾听自己内心的声音，会让你更加果断。'
+            },
+            scorpio: { 
+                name: '天蝎座', symbol: '&#9807;', dates: '10月24日-11月22日', 
+                traits: { strengths: ['意志坚定','洞察力强','忠诚可靠','执行能力强'], weaknesses: ['记仇报复','占有欲强','多疑敏感','极端偏执'], luckyElements: ['深红色','黑色','冥王星'], careers: ['心理学家','侦探','研究人员','企业家'] },
+                radar: [80,65,85,70,75],
+                analysis: '天蝎座的你拥有着深沉而强烈的情感，对认定的人和事极度忠诚。你的洞察力惊人，能够轻易看穿他人的真实想法。你的意志坚定，一旦设定目标就会坚持到底。然而，你的占有欲和控制欲有时会让人感到窒息。学会放手和信任，会让你的人际关系更加健康。'
+            },
+            sagittarius: { 
+                name: '射手座', symbol: '&#9808;', dates: '11月23日-12月21日', 
+                traits: { strengths: ['乐观开朗','热爱自由','冒险精神','幽默风趣'], weaknesses: ['过于直接','缺乏责任感','爱夸大','定不下心'], luckyElements: ['紫色','蓝色','木星'], careers: ['旅行家','摄影师','哲学家','运动员'] },
+                radar: [90,85,75,55,50],
+                analysis: '射手座的你热爱自由，向往远方，永远保持着一颗年轻的心。你乐观开朗，总是能在阴霾中看到希望的光芒。你的冒险精神让你勇于尝试新事物，人生阅历丰富。然而，你的过于直率有时会伤害到他人。学会在表达时更加圆润，会让你的社交更加顺畅。'
+            },
+            capricorn: { 
+                name: '摩羯座', symbol: '&#9809;', dates: '12月22日-1月19日', 
+                traits: { strengths: ['稳重踏实','责任感强','目标明确','耐心持久'], weaknesses: ['冷漠严肃','过于保守','不易变通','工作狂'], luckyElements: ['深灰色','褐色','土星'], careers: ['政治家','CEO','建筑师','工程师'] },
+                radar: [45,60,70,95,85],
+                analysis: '摩羯座的你稳重踏实，是团队中最可靠的存在。你有着明确的目标和强烈的责任感，为了理想可以付出不懈的努力。你的耐心和毅力让你能够在困难面前坚持到底。然而，你有时会显得过于严肃和冷漠。学会在工作之余放松自己，会让你的生活更加平衡。'
+            },
+            aquarius: { 
+                name: '水瓶座', symbol: '&#9810;', dates: '1月20日-2月18日', 
+                traits: { strengths: ['创新独立','人道主义','思维超前','善于发明'], weaknesses: ['叛逆孤僻','不近人情','固执己见','情绪化'], luckyElements: ['蓝色','青色','天王星'], careers: ['科学家','发明家','社会活动家','程序员'] },
+                radar: [65,75,55,60,65],
+                analysis: '水瓶座的你思维超前，拥有独特的创造力和人道主义精神。你不随波逐流，敢于挑战传统观念，是革新者的代表。你的独立精神让你能够独自完成复杂的任务。然而，你的叛逆有时会让人觉得你不够合群。学会在坚持自我的同时照顾他人感受，会让你更加完善。'
+            },
+            pisces: { 
+                name: '双鱼座', symbol: '&#9811;', dates: '2月19日-3月20日', 
+                traits: { strengths: ['温柔善良','艺术天赋','直感敏锐','富有同情心'], weaknesses: ['逃避现实','过度理想化','意志薄弱','容易受骗'], luckyElements: ['海蓝色','紫色','海王星'], careers: ['艺术家','音乐家','心理咨询师','作家'] },
+                radar: [85,70,45,50,80],
+                analysis: '双鱼座的你拥有一颗温柔善良的心，对世界充满美好的幻想。你的艺术天赋出众，情感丰富细腻，善于捕捉生活中的美。你富有同情心，总是愿意帮助需要帮助的人。然而，你的过度理想化有时会让你逃避现实。学会面对问题和建立边界，会让你的情感更加坚强。'
+            }
+        };
+
+        const questions = [
+            { text: '当你面对一个重要决策时，你更倾向于？', options: ['冷静分析利弊，做出理性选择','跟随直觉和内心感受','综合考虑各方意见','看情况，有时理性有时感性'] },
+            { text: '在社交场合中，你通常是怎样的状态？', options: ['主动结识新朋友，畅所欲言','更喜欢与熟悉的人交谈','观察后再决定如何表现','根据氛围灵活调整'] },
+            { text: '当你参与团队项目时，你倾向于扮演什么角色？', options: ['主动承担领导角色，指挥全局','支持leader，提供建议和帮助','做好自己负责的部分','在需要时站出来，不需要时跟随'] },
+            { text: '面对生活中的变化和不确定性，你会怎么应对？', options: ['感到兴奋，渴望迎接挑战','感到焦虑，希望一切保持稳定','保持冷静，随机应变','会有些担心但也能慢慢适应'] },
+            { text: '当你受到批评时，你的反应是？', options: ['认真反思，有则改之','感到受伤，可能还会反刍','分析批评的合理性','综合考虑，但不会被过度影响'] },
+            { text: '你更喜欢哪种类型的友谊？', options: ['很多朋友，社交圈广泛','少数知心朋友，深交为主','既有广泛社交，也有几个挚友','看场合，不同场合不同表现'] },
+            { text: '当你不同意团队的决定时，你会怎么做？', options: ['直接表达异议，说服大家','私下与leader沟通','保留意见，尊重团队决定','视情况决定是否提出'] },
+            { text: '你的工作计划通常是什么样的？', options: ['喜欢灵活安排，随机应变','喜欢详细规划，严格执行','有大方向，但细节灵活','有时计划有时随性'] },
+            { text: '你更容易被什么所打动？', options: ['逻辑严密的理论','真挚的情感和故事','两者结合最好','看具体内容'] },
+            { text: '在聚会中，你更愿意做什么？', options: ['成为焦点，带动气氛','和熟悉的人聊天','四处走动，认识新朋友','看当时的心情'] },
+            { text: '你如何看待规则和权威？', options: ['尊重规则必要时可以打破','遵守规则，尊重权威','视情况决定遵守程度','规则是灵活的'] },
+            { text: '面对压力时，你通常会怎么做？', options: ['寻找新的解决方法','坚持原有的方法和节奏','尝试新方法但保持核心不变','有时创新有时保守'] },
+            { text: '你认为自己最大的优点是什么？', options: ['勇敢果断','稳重可靠','聪明灵活','富有同情心'] },
+            { text: '在工作中，你最看重什么？', options: ['成就感与认可','稳定与安全','自由与创意','人际和谐'] },
+            { text: '当你与朋友发生冲突时，你会？', options: ['当场解决，不留隔夜','冷静后主动沟通','等对方先道歉','选择逃避或让步'] },
+            { text: '你理想中的周末是怎么度过的？', options: ['参加社交活动','安静地休息充电','学习新技能或兴趣爱好','和朋友一起玩耍'] },
+            { text: '在做决定时，你会考虑多久？', options: ['快速决定，不犹豫','深思熟虑后决定','有时快有时慢','看事情大小'] },
+            { text: '你容易被什么样的异性吸引？', options: ['有领导力的人','温柔体贴的人','聪明有趣的人','有共同爱好的人'] },
+            { text: '当你犯了一个错误，你会？', options: ['立即承认并改正','先想办法掩盖','思考如何避免再犯','感到沮丧但会面对'] },
+            { text: '你更喜欢哪种生活方式？', options: ['充满冒险与挑战','稳定而舒适','自由灵活','充满创意与艺术'] },
+            { text: '在团队合作中，你最擅长？', options: ['提出创意想法','协调各方关系','执行和跟进','分析和解决问题'] },
+            { text: '当你听到一个八卦时，你会？', options: ['积极参与讨论','安静地听但不参与','选择性相信','完全不感兴趣'] },
+            { text: '你对自己的未来感到？', options: ['充满期待','有些担忧','顺其自然','充满信心'] },
+            { text: '你喜欢阅读哪种类型的书籍？', options: ['自我提升类','文学艺术类','悬疑推理类','各种都看'] },
+            { text: '当别人求助时，你会？', options: ['热心帮助到底','视情况决定','先评估再决定','尽量找借口推脱'] },
+            { text: '你在公众场合发言时通常？', options: ['自信流畅','紧张但能完成','需要准备','尽量避免'] },
+            { text: '你更看重外在还是内在？', options: ['内在更重要','外在内在都重要','外在更重要','因人而异'] },
+            { text: '当你心情不好时，你会？', options: ['找朋友倾诉','独自消化','转移注意力','写下来或创作'] },
+            { text: '你对新技术和新事物的态度是？', options: ['积极尝试','谨慎观察','不太感兴趣','看是否有用'] },
+            { text: '在爱情中，你最看重什么？', options: ['相互尊重','浪漫激情','安全感','共同成长'] },
+            { text: '你处理情绪的方式是？', options: ['直接表达','压抑在心里','找信任的人倾诉','通过运动或创作'] },
+            { text: '当你收到意外礼物时，你会？', options: ['非常开心并感谢','表面平静但开心','感到压力','无所谓'] },
+            { text: '你更倾向于相信？', options: ['自己的判断','权威人士','多数人的意见','经验和直觉'] },
+            { text: '在困难面前，你通常会？', options: ['迎难而上','寻求帮助','暂时逃避','分析原因后解决'] },
+            { text: '你认为人生最重要的是？', options: ['成功与成就','爱与关系','自由与快乐','意义与价值'] },
+            { text: '当你需要做长期规划时，你会？', options: ['制定详细计划','有大致方向即可','走一步看一步','计划赶不上变化'] },
+            { text: '你在学习中更倾向于？', options: ['深入钻研','广泛涉猎','理论与实践结合','凭兴趣学习'] },
+            { text: '面对选择时，你会犹豫多久？', options: ['很快做出决定','考虑很久','因事而异','不做选择'] },
+            { text: '你更喜欢哪种工作环境？', options: ['竞争激烈','合作互助','独立自主','创意无限'] },
+            { text: '当你发现朋友犯错时，你会？', options: ['直接指出','私下提醒','视关系决定','假装没看见'] },
+            { text: '你对成功的定义是？', options: ['实现目标','得到认可','自我提升','快乐生活'] },
+            { text: '在旅途中，你更喜欢？', options: ['探索未知','享受美食','人文体验','放松休息'] },
+            { text: '当你获得成功时，你会？', options: ['庆祝分享','继续保持低调','感谢帮助过你的人','思考下一个目标'] },
+            { text: '你更喜欢听哪种音乐？', options: ['流行热歌','舒缓抒情','摇滚电子','古典纯音乐'] },
+            { text: '面对失败，你的态度是？', options: ['总结教训再尝试','感到沮丧但会振作','逃避一段时间','认为失败是常态'] },
+            { text: '你更喜欢哪种颜色的衣服？', options: ['鲜艳亮丽','低调简约','彩色多样','黑白经典'] },
+            { text: '在朋友眼中，你是一个什么样的人？', options: ['可靠的朋友','有趣的伙伴','温柔的倾听者','有主见的领导者'] }
+        ];
+
+        let nickname = '';
+        let currentQuestion = 0;
+        let answers = [];
+        let selectedStyle = 'retro';
+        let resultConstellation = null;
+        let radarChart = null;
+
+        function goToStep2() {
+            nickname = document.getElementById('nickname').value.trim();
+            if (!nickname) { alert('请输入昵称'); return; }
+            document.getElementById('step1').classList.remove('active');
+            document.getElementById('step2').classList.add('active');
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const container = document.getElementById('questionContainer');
+            const q = questions[currentQuestion];
+            let html = '<div class="question"><p class="question-text">' + q.text + '</p><div class="options">';
+            q.options.forEach(function(opt, idx) {
+                const sel = answers[currentQuestion] === idx ? 'selected' : '';
+                html += '<div class="option ' + sel + '" onclick="selectOption(' + idx + ')">' + opt + '</div>';
+            });
+            html += '</div></div>';
+            container.innerHTML = html;
+            document.getElementById('questionNum').textContent = currentQuestion + 1;
+            document.getElementById('progressFill').style.width = ((currentQuestion + 1) / questions.length * 100) + '%';
+            document.getElementById('prevBtn').style.visibility = currentQuestion === 0 ? 'hidden' : 'visible';
+            document.getElementById('nextBtn').textContent = currentQuestion === questions.length - 1 ? '完成测试 ✨' : '下一题 →';
+        }
+
+        function selectOption(index) {
+            document.querySelectorAll('.option').forEach(function(opt) { opt.classList.remove('selected'); });
+            document.querySelectorAll('.option')[index].classList.add('selected');
+            answers[currentQuestion] = index;
+        }
+
+        function prevQuestion() {
+            if (currentQuestion > 0) { currentQuestion--; showQuestion(); }
+        }
+
+        function nextQuestion() {
+            if (answers[currentQuestion] === undefined) { alert('请选择一个选项'); return; }
+            if (currentQuestion < questions.length - 1) { currentQuestion++; showQuestion(); }
+            else { analyzeResult(); }
+        }
+
+        function analyzeResult() {
+            document.getElementById('step2').classList.remove('active');
+            document.getElementById('step3').classList.add('active');
+            setTimeout(function() {
+                const scores = calculateScores();
+                resultConstellation = findSimilarConstellation(scores);
+                document.getElementById('step3').classList.remove('active');
+                document.getElementById('step4').classList.add('active');
+                showResult();
+            }, 2500);
+        }
+
+        function calculateScores() {
+            let scores = { rational:0, emotional:0, extrovert:0, introvert:0, leader:0, supporter:0, adventurous:0, stable:0, creative:0, practical:0, empathetic:0, logical:0 };
+            
+            answers.forEach(function(ans) {
+                if (ans === 0) { scores.rational++; scores.logical++; scores.adventurous++; }
+                if (ans === 1) { scores.emotional++; scores.empathetic++; scores.stable++; }
+                if (ans === 2) { scores.creative++; scores.practical++; }
+                if (ans === 3) { scores.extrovert++; scores.introvert++; }
+            });
+            
+            const total = answers.length || 1;
+            return {
+                rationalVsEmotional: (scores.rational / total) * 100,
+                social: ((scores.extrovert + 1) / (scores.introvert + 1)) * 50,
+                leadership: ((scores.leader + 1) / (scores.supporter + 1)) * 50 + 25,
+                stability: ((scores.stable + 1) / (scores.adventurous + 1)) * 50,
+                creativity: (scores.creative / total) * 100,
+                empathy: (scores.empathetic / total) * 100,
+                logic: (scores.logical / total) * 100,
+                adventure: (scores.adventurous / total) * 100
+            };
+        }
+
+        function findSimilarConstellation(scores) {
+            let bestMatch = null;
+            let bestScore = -Infinity;
+            Object.keys(constellationData).forEach(function(key) {
+                const data = constellationData[key];
+                let sim = 0;
+                sim += (100 - Math.abs(scores.rationalVsEmotional - data.radar[0])) * 0.15;
+                sim += (100 - Math.abs(scores.social - data.radar[1])) * 0.15;
+                sim += (100 - Math.abs(scores.leadership - data.radar[2])) * 0.15;
+                sim += (100 - Math.abs(scores.stability - data.radar[3])) * 0.15;
+                sim += (100 - Math.abs(scores.creativity - data.radar[4])) * 0.15;
+                sim += scores.empathy * 0.1;
+                sim += scores.logic * 0.1;
+                sim += scores.adventure * 0.05;
+                if (sim > bestScore) { bestScore = sim; bestMatch = key; }
+            });
+            return bestMatch;
+        }
+
+        function generatePersonalAnalysis(scores, constellation) {
+            const data = constellationData[constellation];
+            let analysis = '';
+            
+            analysis += '根据你的答题结果分析，你是一个';
+            if (scores.rationalVsEmotional > 60) analysis += '理性成熟、善于分析问题的人';
+            else if (scores.rationalVsEmotional < 40) analysis += '情感丰富、内心细腻的人';
+            else analysis += '理性与感性平衡得当的人';
+            
+            if (scores.social > 60) analysis += '，你喜欢社交，善于与人沟通交流，总是能轻松融入各种场合。你的朋友很多，人缘极佳，是朋友圈中的活跃分子。';
+            else if (scores.social < 40) analysis += '，你更喜欢独处或与少数知心朋友相处。你享受安静的个人时光，在深思熟虑中迸发创意。';
+            else analysis += '，你能在社交和独处之间找到完美的平衡。需要社交时你能活跃气氛，需要安静时你也能享受独处。';
+            
+            if (scores.leadership > 70) analysis += '你天生具有领导气质，在团队中往往能自然而然地担任核心角色。你有主见、敢决策，能够带领团队朝目标前进。';
+            else if (scores.leadership < 50) analysis += '你更倾向于在团队中担任支持者的角色。你善于配合他人，提供建议和帮助，是团队中不可或缺的稳定力量。';
+            
+            if (scores.creativity > 60) analysis += '你拥有丰富的想象力和创造力，喜欢尝试新事物，不满足于按部就班的生活。你的人生观开放，乐于接受各种可能性。';
+            else if (scores.creativity < 40) analysis += '你更加脚踏实地，注重实际效果。你更愿意相信经过验证的方法，稳步前进。';
+            
+            if (scores.empathy > 60) analysis += '你富有同理心，能够设身处地为他人着想。你善于察觉他人的情绪变化，是朋友倾诉的首选对象。';
+            
+            if (scores.adventure > 60) analysis += '你热爱冒险，向往未知的世界。你的生命中不能缺少挑战和刺激，你愿意为了梦想踏出舒适区。';
+            else analysis += '你更倾向于在熟悉的领域深耕，追求稳定和安全的生活方式。';
+            
+            analysis += '综合来看，你的性格与' + data.name + '非常契合。' + data.name + '的特质在你身上有着明显的体现';
+            analysis += '：' + data.traits.strengths[0] + '、' + data.traits.strengths[1] + '是你最突出的优点。';
+            analysis += '在未来的成长道路上建议你多发挥这些优势，同时注意克服' + data.traits.weaknesses[0] + '和' + data.traits.weaknesses[1] + '这些潜在的短板。';
+            analysis += '相信你能够不断完善自我，创造出属于自己的精彩人生！';
+            
+            return analysis;
+        }
+
+        function showResult() {
+            const data = constellationData[resultConstellation];
+            const scores = calculateScores();
+            
+            document.getElementById('constellationSymbol').innerHTML = data.symbol;
+            document.getElementById('resultTitle').textContent = data.name;
+            document.getElementById('resultSubtitle').textContent = '✨ 你的性格与' + data.name + '最为相似 (' + data.dates + ')';
+            
+            document.getElementById('previewSymbol').innerHTML = data.symbol;
+            document.getElementById('previewTitle').textContent = data.name;
+            document.getElementById('previewNickname').textContent = '- ' + nickname + ' -';
+            
+            const traitsGrid = document.getElementById('traitsGrid');
+            traitsGrid.innerHTML = '<div class="trait-item"><div class="trait-title">⭐ 性格优点</div><div class="trait-content">' + data.traits.strengths.join('、') + '</div></div><div class="trait-item"><div class="trait-title">💭 性格缺点</div><div class="trait-content">' + data.traits.weaknesses.join('、') + '</div></div><div class="trait-item"><div class="trait-title">🍀 幸运元素</div><div class="trait-content">' + data.traits.luckyElements.join('、') + '</div></div><div class="trait-item"><div class="trait-title">💼 适合职业</div><div class="trait-content">' + data.traits.careers.join('、') + '</div></div>';
+            document.getElementById('previewTraits').innerHTML = traitsGrid.innerHTML;
+            
+            document.getElementById('constellationText').textContent = data.analysis;
+            document.getElementById('personalText').textContent = generatePersonalAnalysis(scores, resultConstellation);
+            
+            createRadarChart(data.radar);
+        }
+
+        function createRadarChart(radarData) {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            if (radarChart) radarChart.destroy();
+            radarChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['理性/感性', '社交性', '领导力', '稳定性', '创造力'],
+                    datasets: [{
+                        label: '人格维度',
+                        data: radarData,
+                        backgroundColor: 'rgba(255,105,180,0.25)',
+                        borderColor: '#ff69b4',
+                        borderWidth: 3,
+                        pointBackgroundColor: '#ff1493',
+                        pointBorderColor: '#fff',
+                        pointRadius: 5
+                    }]
+                },
+                options: {
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { stepSize: 20, color: 'rgba(255,105,180,0.6)', backdropColor: 'transparent' },
+                            grid: { color: 'rgba(255,182,193,0.3)' },
+                            angleLines: { color: 'rgba(255,182,193,0.3)' },
+                            pointLabels: { color: '#d63384', font: { size: 13, weight: 'bold' } }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function selectStyle(style) {
+            selectedStyle = style;
+            document.querySelectorAll('.style-btn').forEach(function(btn) { btn.classList.remove('active'); });
+            event.target.classList.add('active');
+            document.getElementById('cardPreview').className = 'card-preview ' + style;
+        }
+
+        function downloadCard() {
+            const cardPreview = document.getElementById('cardPreview');
+            html2canvas(cardPreview, { scale: 2, backgroundColor: null, useCORS: true }).then(function(canvas) {
+                const link = document.createElement('a');
+                link.download = '星座人格卡_' + nickname + '_' + constellationData[resultConstellation].name + '.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        }
+
+        function restart() {
+            nickname = '';
+            currentQuestion = 0;
+            answers = [];
+            resultConstellation = null;
+            document.getElementById('nickname').value = '';
+            document.getElementById('step4').classList.remove('active');
+            document.getElementById('step1').classList.add('active');
+            if (radarChart) { radarChart.destroy(); radarChart = null; }
+        }
+
+        document.getElementById('nickname').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') goToStep2();
+        });
+    </script>
+</body>
+</html>
